@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '404')
+@section('title', 'Not found')
+@section('heading', 'This page does not exist.')
+@section('message', 'The sale or client may have been deleted, or the link is wrong.')

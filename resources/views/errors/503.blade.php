@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '503')
+@section('title', 'Maintenance')
+@section('heading', 'Back in a few minutes.')
+@section('message', 'The CRM is being updated.')

@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '403')
+@section('title', 'Access denied')
+@section('heading', 'You cannot open this page.')
+@section('message', 'It belongs to another team member, or your role does not include it. Ask an administrator if you need access.')

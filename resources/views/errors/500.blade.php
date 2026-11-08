@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('code', '500')
+@section('title', 'Server error')
+@section('heading', 'Something broke on our side.')
+@section('message', 'The error was logged. Try again in a moment, and tell the developer if it keeps happening.')
