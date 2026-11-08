@@ -79,16 +79,41 @@
         </div>
     @endif
 
-    <nav class="day-strip mb-3" aria-label="Next 14 days">
-        @foreach ($days as $d)
-            @php $on = $picked?->isSameDay($d['date']); @endphp
-            <a href="{{ request()->fullUrlWithQuery(['day' => $on ? null : $d['date']->toDateString()]) }}" class="day-cell {{ $on ? 'is-on' : '' }} {{ $d['count'] ? 'has-jobs' : '' }}" @if ($on) aria-current="date" @endif>
-                <span class="day-name">{{ $d['date']->isToday() ? 'Today' : ($d['date']->isTomorrow() ? 'Tmrw' : $d['date']->format('D')) }}</span>
-                <span class="day-num">{{ $d['date']->format('d') }}</span>
-                <span class="day-count">{{ $d['count'] ? $d['count'].' '.\Illuminate\Support\Str::plural('job', $d['count']) : 'free' }}</span>
-            </a>
-        @endforeach
-    </nav>
+    @php
+        $stripPrev = $stripMonth->start->copy()->subMonthNoOverflow()->format('Y-m');
+        $stripNext = $stripMonth->start->copy()->addMonthNoOverflow()->format('Y-m');
+        $stripTotal = $days->sum('count');
+    @endphp
+    <section class="day-board mb-3" x-data="dayStrip" aria-label="Installs by day">
+        <div class="day-board-head">
+            <nav class="month-switch" aria-label="Month of the day strip">
+                <a href="{{ request()->fullUrlWithQuery(['strip' => $stripPrev]) }}" aria-label="Previous month" data-keep-scroll>{!! icon('chevron-left') !!}</a>
+                <span class="current">{{ $stripMonth->label() }}</span>
+                <a href="{{ request()->fullUrlWithQuery(['strip' => $stripNext]) }}" aria-label="Next month" data-keep-scroll>{!! icon('chevron-right') !!}</a>
+            </nav>
+            @unless ($stripMonth->start->isSameMonth(today()))
+                <a href="{{ request()->fullUrlWithQuery(['strip' => today()->format('Y-m')]) }}" class="small" data-keep-scroll>This month</a>
+            @endunless
+            <span class="day-board-total small text-secondary">{{ $stripTotal }} {{ \Illuminate\Support\Str::plural('install', $stripTotal) }}</span>
+            <div class="day-board-arrows">
+                <button type="button" class="icon-btn" @click="back" aria-label="Earlier days">{!! icon('chevron-left') !!}</button>
+                <button type="button" class="icon-btn" @click="forward" aria-label="Later days">{!! icon('chevron-right') !!}</button>
+            </div>
+        </div>
+        <nav class="day-strip" aria-label="Days of {{ $stripMonth->label() }}">
+            @foreach ($days as $d)
+                @php
+                    $on = $picked?->isSameDay($d['date']);
+                    $past = $d['date']->lt(today());
+                @endphp
+                <a href="{{ request()->fullUrlWithQuery(['day' => $on ? null : $d['date']->toDateString()]) }}" class="day-cell {{ $on ? 'is-on' : '' }} {{ $d['count'] ? 'has-jobs' : '' }} {{ $d['date']->isToday() ? 'is-today' : '' }} {{ $past ? 'is-past' : '' }}" @if ($on) aria-current="date" @endif>
+                    <span class="day-name">{{ $d['date']->isToday() ? 'Today' : ($d['date']->isTomorrow() ? 'Tmrw' : $d['date']->format('D')) }}</span>
+                    <span class="day-num">{{ $d['date']->format('d') }}</span>
+                    <span class="day-count">{{ $d['count'] ? $d['count'].' '.\Illuminate\Support\Str::plural('install', $d['count']) : ($past ? 'none' : 'free') }}</span>
+                </a>
+            @endforeach
+        </nav>
+    </section>
 
     @if ($dayView)
         <div class="card mb-3 day-view">

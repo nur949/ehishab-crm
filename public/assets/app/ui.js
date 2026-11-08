@@ -519,6 +519,23 @@
             };
         });
 
+        // Installations day strip: a month of days that slides; opens on the picked day or today.
+        Alpine.data('dayStrip', function () {
+            return {
+                init: function () {
+                    var track = this.$root.querySelector('.day-strip');
+                    var start = track && (track.querySelector('.is-on') || track.querySelector('.is-today'));
+                    if (start) track.scrollTo({ left: Math.max(0, start.offsetLeft - track.offsetLeft - 8), behavior: 'instant' });
+                },
+                slide: function (direction) {
+                    var track = this.$root.querySelector('.day-strip');
+                    if (track) track.scrollBy({ left: direction * Math.max(track.clientWidth * 0.8, 160) });
+                },
+                back: function () { this.slide(-1); },
+                forward: function () { this.slide(1); }
+            };
+        });
+
         /*
          * Sales and follow-up lists: status dropdowns and "Update" menus open one
          * shared popup per page. Rows carry their data in data-* attributes

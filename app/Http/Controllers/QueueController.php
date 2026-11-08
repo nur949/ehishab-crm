@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Models\Deal;
 use App\Models\EngineerHold;
 use App\Models\User;
+use App\Support\Period;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -76,24 +77,27 @@ class QueueController extends Controller
         $open = collect(['today', 'overdue', 'upcoming', 'pending', 'installed'])
             ->first(fn ($key) => $tabs[$key][1]->isNotEmpty()) ?? 'today';
 
-        // Day strip: installs on each of the next 14 days (planned, under way or done that day).
-        $from = today();
-        $to = today()->addDays(13);
-        // An install under way counts on today, whatever day it was planned for.
-        $strip = $active->filter(fn (Deal $d) => $d->status === DealStatus::InProgress || ($d->install_date && $d->install_date->between($from, $to)))
-            ->countBy(fn (Deal $d) => $d->status === DealStatus::InProgress ? $from->toDateString() : $d->install_date->toDateString());
-        $doneByDay = $base()->setEagerLoads([])->where('status', DealStatus::Installed)->whereDate('installed_at', '>=', $from->toDateString())
-            ->whereDate('installed_at', '<=', $to->toDateString())->get(['id', 'installed_at'])->countBy(fn (Deal $d) => $d->installed_at->toDateString());
-        $days = collect(range(0, 13))->map(fn ($i) => $from->copy()->addDays($i))
-            ->map(fn ($day) => ['date' => $day, 'count' => ($strip[$day->toDateString()] ?? 0) + ($doneByDay[$day->toDateString()] ?? 0)]);
-
         // Only a real calendar date: 2026-02-31 or 2026-13-01 shows every day instead.
         $dayInput = (string) $request->query('day');
         $picked = rescue(fn () => Carbon::createFromFormat('!Y-m-d', $dayInput), null, false);
         $picked = $picked?->format('Y-m-d') === $dayInput ? $picked : null;
 
+        // Day strip: every day of one month (?strip=YYYY-MM, else the picked day's month, else this one),
+        // with the installs planned, under way or done that day.
+        $stripMonth = Period::fromRequest($request->filled('strip') ? (string) $request->query('strip') : $picked?->format('Y-m'));
+        $from = $stripMonth->start->copy();
+        $to = $stripMonth->end->copy()->startOfDay();
+        // An install under way counts on today, whatever day it was planned for.
+        $strip = $active->filter(fn (Deal $d) => $d->status === DealStatus::InProgress || ($d->install_date && $d->install_date->between($from, $to)))
+            ->countBy(fn (Deal $d) => $d->status === DealStatus::InProgress ? today()->toDateString() : $d->install_date->toDateString());
+        $doneByDay = $base()->setEagerLoads([])->where('status', DealStatus::Installed)->whereDate('installed_at', '>=', $from->toDateString())
+            ->whereDate('installed_at', '<=', $to->toDateString())->get(['id', 'installed_at'])->countBy(fn (Deal $d) => $d->installed_at->toDateString());
+        $days = collect(range(0, (int) $from->diffInDays($to)))->map(fn ($i) => $from->copy()->addDays($i))
+            ->map(fn ($day) => ['date' => $day, 'count' => ($strip[$day->toDateString()] ?? 0) + ($doneByDay[$day->toDateString()] ?? 0)]);
+
         return view('queues.installations', [
             'days' => $days,
+            'stripMonth' => $stripMonth,
             'picked' => $picked,
             'dayView' => $picked ? $this->dayView($picked, $base, $active, $user, $engineerId) : null,
             'tabs' => $tabs,

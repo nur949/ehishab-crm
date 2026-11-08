@@ -1156,7 +1156,18 @@ html.is-loading [data-region] .page-content { opacity: .6; transition: opacity .
 .date-pick input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }
 .date-pick:focus-within { border-color: var(--accent-solid); box-shadow: 0 0 0 .22rem rgba(var(--tblr-primary-rgb), .16); }
 @media (max-width: 767.98px) { .install-filters, .install-filters .date-pick { width: 100%; } }
-.day-strip { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
+.day-strip { display: flex; gap: 4px; overflow-x: auto; scroll-snap-type: x proximity; scroll-behavior: smooth; scrollbar-width: none; padding-bottom: 2px; }
+.day-strip::-webkit-scrollbar { display: none; }
+.day-strip .day-cell { flex: 0 0 76px; scroll-snap-align: start; }
+.day-board-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-bottom: .5rem; }
+.day-board-total { margin-left: auto; }
+.day-board-arrows { display: flex; gap: .25rem; }
+.day-board-arrows .icon-btn { border: 1px solid var(--line); background: var(--card); }
+.day-board-arrows .icon-btn:hover { border-color: var(--accent); color: var(--ink); }
+.day-cell.is-today { border-top: 3px solid var(--accent-solid); }
+.day-cell.is-past { background: var(--sunken); }
+.day-cell.is-past:not(.has-jobs) .day-num { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .day-strip { scroll-behavior: auto; } }
 .day-cell { display: flex; flex-direction: column; align-items: center; gap: .05rem; padding: .45rem .2rem; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--muted); text-decoration: none; min-width: 0; transition: border-color .15s ease, background-color .15s ease; }
 .day-cell:hover { border-color: var(--accent); color: var(--ink); }
 .day-cell .day-name { font-size: .7rem; text-transform: uppercase; letter-spacing: .03em; }
@@ -1309,3 +1320,4 @@ html.is-loading [data-region] .page-content { opacity: .6; transition: opacity .
 .list-row.is-pending.is-due { box-shadow: inset 3px 0 0 var(--tone-red), inset 6px 0 0 var(--tone-yellow); }
 @media (max-width: 767.98px) { .dash-tabs { margin: 0; padding: .6rem 14px; } }
 
+@media (max-width: 767.98px) { .day-board-arrows { display: none; } }
