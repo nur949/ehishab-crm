@@ -288,6 +288,12 @@ class Deal extends Model
         return Attribute::get(fn () => max(0, (float) $this->total - (float) $this->paid_total));
     }
 
+    /** Money still to collect: a cancelled sale owes nothing. */
+    public function owes(): bool
+    {
+        return $this->status !== DealStatus::Cancelled && $this->due > 0;
+    }
+
     public function scopeOpen(Builder $query): void
     {
         $query->whereIn('status', DealStatus::open());

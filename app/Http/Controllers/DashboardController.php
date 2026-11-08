@@ -24,6 +24,21 @@ class DashboardController extends Controller
 
         ['kpis' => $kpis, 'statusMix' => $statusMix] = Performance::month($user, $period);
 
+        // The period's sales list, split in PHP: one query, and the tab counts come free.
+        $periodSales = $deals()->soldBetween($period->start, $period->end)
+            ->with(['customer:id,owner_name,business_name,phone', 'seller:id,name', 'engineer:id,name', 'assignment.engineer:id,name', 'latestFollowUp.user:id,name'])
+            ->orderByDesc('sale_date')->orderByDesc('id')->get();
+        $saleTabs = [
+            'all' => $periodSales,
+            'pending' => $periodSales->filter(fn (Deal $deal) => $deal->status === DealStatus::Pending),
+            'installed' => $periodSales->filter(fn (Deal $deal) => $deal->status === DealStatus::Installed),
+            'due' => $periodSales->filter(fn (Deal $deal) => $deal->owes()),
+        ];
+        if ($user->isEngineer()) {
+            unset($saleTabs['due']);
+        }
+        $saleTab = array_key_exists((string) $request->query('sales'), $saleTabs) ? (string) $request->query('sales') : 'all';
+
         // Every month together. Cancelled sales count as sales but carry no money, as in the Sales list these cards open.
         $allTime = $deals()->toBase()->selectRaw('COUNT(*) as sales')
             ->selectRaw("COALESCE(SUM(CASE WHEN status != 'cancelled' THEN total ELSE 0 END), 0) as value")
@@ -47,9 +62,9 @@ class DashboardController extends Controller
                 ->with(['customer:id,owner_name,business_name,phone,address,district', 'seller:id,name', 'latestFollowUp.user:id,name'])
                 ->orderByRaw('install_date IS NULL')->orderBy('install_date')->orderBy('sale_date')->get(),
             'pendingCount' => $deals()->where('status', DealStatus::Pending)->count(),
-            'monthSales' => $deals()->soldBetween($period->start, $period->end)
-                ->with(['customer:id,owner_name,business_name,phone', 'seller:id,name', 'engineer:id,name', 'assignment.engineer:id,name', 'latestFollowUp.user:id,name'])
-                ->orderByDesc('sale_date')->orderByDesc('id')->get(),
+            'monthSales' => $saleTabs[$saleTab]->values(),
+            'saleTab' => $saleTab,
+            'saleCounts' => array_map('count', $saleTabs),
             'jobsToAccept' => $user->isEngineer()
                 ? InstallAssignment::pending()->where('engineer_id', $user->id)->whereHas('deal', fn ($q) => $q->open())->count()
                 : null,

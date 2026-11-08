@@ -1300,3 +1300,12 @@ html.is-loading [data-region] .page-content { opacity: .6; transition: opacity .
 }
 
 @media (min-width: 768px) { .range-fields .date-pick { min-width: 9.5rem; } }
+
+/* Dashboard sales list: tabs, and pending or owing rows marked */
+.dash-tabs { padding: .65rem 1.15rem; border-bottom: 1px solid var(--line); }
+.list-row.is-pending { background: color-mix(in srgb, var(--tone-yellow) 8%, var(--card)); box-shadow: inset 3px 0 0 var(--tone-yellow); }
+.list-row.is-due { box-shadow: inset 3px 0 0 var(--tone-red); }
+.list-row.is-due:not(.is-pending) { background: color-mix(in srgb, var(--tone-red) 5%, var(--card)); }
+.list-row.is-pending.is-due { box-shadow: inset 3px 0 0 var(--tone-red), inset 6px 0 0 var(--tone-yellow); }
+@media (max-width: 767.98px) { .dash-tabs { margin: 0; padding: .6rem 14px; } }
+

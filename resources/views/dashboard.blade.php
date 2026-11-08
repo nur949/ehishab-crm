@@ -39,6 +39,11 @@
     $month = $period->name();
     $sold = fn (DealStatus $s) => (int) ($statusMix[$s->value] ?? 0);
     $list = fn (DealStatus $s) => route('deals.index', $m + ['status' => $s->value]);
+    // Pending and owing sales stand out on every dashboard list; engineers see no money, so no due mark.
+    $seesMoney = ! auth()->user()->isEngineer();
+    $mark = fn ($deal) => trim(($deal->status === DealStatus::Pending ? 'is-pending ' : '').($seesMoney && $deal->owes() ? 'is-due' : ''));
+    $saleLabels = ['all' => 'All', 'pending' => 'Pending', 'installed' => 'Installed', 'due' => 'With due'];
+    $saleLink = ['all' => [], 'pending' => ['status' => 'pending'], 'installed' => ['status' => 'installed'], 'due' => ['due' => 1]][$saleTab];
 @endphp
 
 @include('partials.month-cards')
@@ -53,7 +58,7 @@
             <div class="dash-scroll">
             @forelse ($pendingInstalls as $deal)
                 @if ($loop->iteration === $shown + 1)<details class="dash-more"><summary>Show all {{ $pendingInstalls->count() }} pending</summary>@endif
-                <div class="list-row">
+                <div class="list-row {{ $mark($deal) }}">
                     <div class="grow">
                         <a href="{{ route('deals.show', $deal) }}" class="title row-link">{{ $deal->customer->display_name }}</a>
                         <div class="sub">{{ $deal->customer->address }}@if ($deal->customer->district), {{ $deal->customer->district }}@endif</div>
@@ -73,13 +78,18 @@
     <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header">
-                <h3 class="card-title">All sales, {{ $month }}</h3>
-                <a href="{{ route('deals.index', $m) }}" class="ms-auto small">{{ $monthSales->count() }} in Sales</a>
+                <h3 class="card-title">Sales, {{ $month }}</h3>
+                <a href="{{ route('deals.index', $m + $saleLink) }}" class="ms-auto small">{{ $monthSales->count() }} in Sales</a>
             </div>
+            <nav class="seg dash-tabs" aria-label="Show sales">
+                @foreach ($saleCounts as $key => $count)
+                    <a href="{{ request()->fullUrlWithQuery(['sales' => $key === 'all' ? null : $key]) }}" data-keep-scroll class="{{ $saleTab === $key ? 'active' : '' }}" @if ($saleTab === $key) aria-current="true" @endif>{{ $saleLabels[$key] }} <span class="count">{{ $count }}</span></a>
+                @endforeach
+            </nav>
             <div class="dash-scroll">
             @forelse ($monthSales as $deal)
                 @if ($loop->iteration === $shown + 1)<details class="dash-more"><summary>Show all {{ $monthSales->count() }} sales</summary>@endif
-                <div class="list-row">
+                <div class="list-row {{ $mark($deal) }}">
                     <div class="grow">
                         <a href="{{ route('deals.show', $deal) }}" class="title row-link">{{ $deal->customer->display_name }}</a>
                         <div class="sub">{{ $deal->reference }} · Sold {{ day($deal->sale_date) }} · {{ $deal->seller?->name ?? '-' }}@unless (auth()->user()->isEngineer()) · {{ money($deal->total) }}@if ($deal->status !== DealStatus::Cancelled && $deal->due > 0) · <span class="text-danger">Due {{ money($deal->due) }}</span>@endif @endunless</div>
@@ -98,7 +108,7 @@
                 </div>
                 @if ($loop->last && $monthSales->count() > $shown)</details>@endif
             @empty
-                <div class="empty">{!! icon('receipt') !!}<div>No sales in {{ $month }} yet.</div></div>
+                <div class="empty">{!! icon('receipt') !!}<div>{{ $saleTab === 'all' ? 'No sales in '.$month.' yet.' : 'No '.strtolower($saleLabels[$saleTab]).' sales in '.$month.'.' }}</div></div>
             @endforelse
             </div>
         </div>
