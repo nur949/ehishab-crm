@@ -187,9 +187,22 @@
                     @if ($isManager)
                         <div class="mb-3">
                             <label class="form-label" for="sold_by">Sold by <span class="text-danger">*</span></label>
+                            {{-- A new sale starts with nobody picked, so the seller is always a choice, never a default. --}}
                             <select class="form-select" id="sold_by" name="sold_by" required>
+                                @unless ($deal->exists)<option value="">Pick who sold it</option>@endunless
                                 @foreach ($sellers as $id => $name)<option value="{{ $id }}" @selected(old('sold_by', $deal->sold_by) == $id)>{{ $name }}</option>@endforeach
                             </select>
+                            @can('people')
+                                <button type="button" class="btn btn-link btn-sm px-0 mt-1" @click="openSellerAdd" :hidden="addingSeller">{!! icon('user-plus') !!} Add a new salesperson</button>
+                                <div class="quick-seller mt-2" data-quick-seller="{{ route('sellers.quick') }}" :hidden="sellerPanelHidden" hidden>
+                                    <label class="form-label small mb-1" for="quick_seller_name">New salesperson</label>
+                                    <div class="d-flex gap-2">
+                                        <input type="text" class="form-control" id="quick_seller_name" maxlength="120" autocomplete="off" placeholder="Full name" @keydown.enter.prevent="addSeller">
+                                        <button type="button" class="btn btn-primary" @click="addSeller" :disabled="sellerBusy">Add</button>
+                                    </div>
+                                    <div class="form-hint">Added without a sign in. Give them an email and password under Team when they need one.</div>
+                                </div>
+                            @endcan
                         </div>
                     @endif
                     <div class="mb-3">

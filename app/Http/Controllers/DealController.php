@@ -87,7 +87,8 @@ class DealController extends Controller
     public function create(Request $request)
     {
         Gate::authorize('create', Deal::class);
-        $deal = new Deal(['sale_date' => today(), 'sold_by' => $request->user()->id]);
+        // A manager picks the seller every time; anyone else is the seller.
+        $deal = new Deal(['sale_date' => today(), 'sold_by' => $request->user()->isManager() ? null : $request->user()->id]);
 
         return view('deals.form', $this->formData($deal));
     }

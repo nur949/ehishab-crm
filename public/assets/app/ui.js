@@ -1160,6 +1160,51 @@
                 parsed: false,
                 summaryText: '',
                 step: 'form',
+                addingSeller: false,
+                sellerBusy: false,
+                get sellerPanelHidden() { return !this.addingSeller; },
+                openSellerAdd: function (name) {
+                    var input = this.$root.querySelector('#quick_seller_name');
+                    if (!input) return;
+                    this.addingSeller = true;
+                    if (typeof name === 'string') input.value = name;
+                    input.focus({ preventScroll: typeof name === 'string' });
+                },
+                addSeller: function () {
+                    var self = this;
+                    var panel = this.$root.querySelector('[data-quick-seller]');
+                    var input = this.$root.querySelector('#quick_seller_name');
+                    var select = this.$root.querySelector('#sold_by');
+                    if (!panel || !input || !select || this.sellerBusy) return;
+                    if (!input.value.trim()) { input.focus(); return; }
+                    this.sellerBusy = true;
+                    fetch(panel.getAttribute('data-quick-seller'), {
+                        method: 'POST',
+                        headers: Object.assign({ 'X-CSRF-TOKEN': csrf, Accept: 'application/json', 'Content-Type': 'application/json' }, AJAX_HEADERS),
+                        body: JSON.stringify({ name: input.value.trim() }),
+                        credentials: 'same-origin'
+                    })
+                        .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, status: res.status, data: data }; }); })
+                        .then(function (r) {
+                            if (!r.ok) {
+                                var errors = r.data.errors || {};
+                                toast(errors.name ? errors.name[0] : (r.status === 419 ? 'This page was open too long. Refresh it and try again.' : 'Could not add the salesperson.'), 'error');
+                                return;
+                            }
+                            var option = document.createElement('option');
+                            option.value = String(r.data.id);
+                            option.textContent = r.data.name;
+                            select.appendChild(option);
+                            select.value = option.value;
+                            markFilled(select);
+                            select.dispatchEvent(new Event('change', { bubbles: true }));
+                            input.value = '';
+                            self.addingSeller = false;
+                            toast(r.data.message);
+                        })
+                        .catch(function () { toast('No connection. Check the internet and try again.', 'error'); })
+                        .finally(function () { self.sellerBusy = false; });
+                },
                 init: function () {
                     var self = this;
                     var root = this.$root;
@@ -1281,6 +1326,13 @@
                         li.textContent = w;
                         list.appendChild(li);
                     });
+
+                    // Someone new sold it: nobody is picked, and a manager can add them right here.
+                    var soldBy = root.querySelector('#sold_by');
+                    if (result.new_seller && soldBy) {
+                        soldBy.value = '';
+                        this.openSellerAdd(result.new_seller);
+                    }
 
                     this.summaryText = 'Filled ' + count + ' fields' + (items.length ? ' and ' + items.length + ' devices' : '') + ' from the requirement. Highlighted fields came from the message; check each one, then tick the box at the bottom.';
                     this.parsed = true;

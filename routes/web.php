@@ -122,6 +122,7 @@ Route::middleware(['auth', 'active', 'push', 'view-only', 'throttle:writes'])->g
     });
 
     Route::resource('users', UserController::class)->except('show')->middleware('can:people');
+    Route::post('sellers/quick', [UserController::class, 'quickSeller'])->name('sellers.quick')->middleware(['can:people', 'throttle:20,1']);
     Route::post('users/{user}/handover', [UserController::class, 'handover'])->name('users.handover')->middleware(['can:people', 'throttle:20,1']);
     Route::post('users/{user}/impersonate', [ImpersonationController::class, 'start'])->name('users.impersonate')->middleware(['can:impersonate,user', 'throttle:20,1']);
     Route::get('activity', [ActivityController::class, 'index'])->name('activity.index')->middleware('can:activity');

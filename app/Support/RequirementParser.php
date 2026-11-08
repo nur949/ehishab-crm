@@ -24,7 +24,7 @@ class RequirementParser
         'emergency' => '/emergency/',
         'confirmed_on' => '/date ?of ?confirm|confirm(ation)? ?date|sale ?date/',
         'install_on' => '/date ?of ?install|install(ation)? ?date/',
-        'seller' => '/sales? ?by|sold ?by|sales ?(person|man)|seller|ref(erence)? ?by/',
+        'seller' => '/sales? ?by|sale s by|sold ?by|sales ?(person|man)|seller|ref(erence)? ?by/',
         'business_type' => '/business ?type|type ?of ?business|business ?category/',
         'owner' => '/owner|client ?name|customer ?name|^name$/',
         'business' => '/business(es)? ?name|shop ?name|company ?name|^business$/',
@@ -92,8 +92,9 @@ class RequirementParser
 
         $items = $this->devices($lines, $notes);
 
+        $newSeller = null;
         if (isset($fields['seller'])) {
-            $this->seller($fields, $warnings, $by);
+            $newSeller = $this->seller($fields, $warnings, $by);
         }
         if ($notes) {
             $fields['install_note'] = Str::limit(implode('. ', $notes), 490, '');
@@ -104,6 +105,8 @@ class RequirementParser
             'items' => $items,
             'notes' => $notes,
             'warnings' => [...$warnings, ...$this->warnings($fields, $items, $numbers)],
+            // A name the team list does not have: the form offers to add them and leaves Sold by empty.
+            'new_seller' => $newSeller,
         ];
     }
 
@@ -128,7 +131,7 @@ class RequirementParser
     /** "Label : value", or "Label - value" when there is no colon. */
     private function split(string $line): array
     {
-        if (preg_match('/^((?:sales?|sold)\s*by)\s+([^:\-=]+)$/iu', $line, $m)) {
+        if (preg_match("/^((?:sale['’]?s|sales?|sold)\\s*by)\\s+([^:\\-=]+)$/iu", $line, $m)) {
             return [trim($m[1]), trim($m[2])];
         }
         if (preg_match('/^([^:]{1,60}):\s*(.*)$/u', $line, $m)) {
@@ -282,29 +285,43 @@ class RequirementParser
         }
     }
 
-    /** "Sale by Anu" becomes the Sold by choice when Anu is on the team. */
-    private function seller(array &$fields, array &$warnings, ?User $by): void
+    /**
+     * "Sale by Anu" becomes the Sold by choice when Anu is on the team. Returns the written
+     * name when nobody on the team matches, so a manager can add them from the form.
+     */
+    private function seller(array &$fields, array &$warnings, ?User $by): ?string
     {
-        $written = $fields['seller'];
+        $written = Str::limit(trim($fields['seller'], " \t.,;:-"), 120, '');
         unset($fields['seller']);
+        if ($written === '') {
+            return null;
+        }
 
         // Same people as the Sold by list, which keeps staff without a login; on a shared name the one who can log in wins.
-        $sellers = User::sellers()->orderByDesc('is_active')->orderBy('name')->pluck('name', 'id')->all();
+        $sellers = collect(User::sellers()->orderByDesc('is_active')->orderBy('name')->pluck('name', 'id')->all())
+            ->map(fn ($name) => Str::lower(trim($name)));
         $wanted = Str::lower($written);
-        $id = collect($sellers)->search(fn ($name) => Str::lower($name) === $wanted)
-            ?: collect($sellers)->search(fn ($name) => Str::lower(Str::before($name, ' ')) === $wanted);
+        $firstWord = fn (string $name) => Str::before($name, ' ');
+        // Full name, then the first name either way round ("Anu" for Anu Akter, "Anu Akter" for Anu).
+        $id = $sellers->search($wanted)
+            ?: $sellers->search(fn ($name) => $firstWord($name) === $wanted)
+            ?: $sellers->search(fn ($name) => $name === $firstWord($wanted))
+            ?: $sellers->search(fn ($name) => $firstWord($name) === $firstWord($wanted));
 
         if (! $id) {
-            $warnings[] = "The message says sold by \"{$written}\", who is not on the team list. Pick the seller yourself.";
+            $warnings[] = "The message says sold by \"{$written}\", who is not on the team yet. Add them as a salesperson or pick the seller.";
 
-            return;
+            return $written;
         }
+        $name = User::whereKey($id)->value('name');
         if ($by && ! $by->isManager() && $by->id !== $id) {
-            $warnings[] = "The message says sold by {$sellers[$id]}. The sale will be saved under your name.";
+            $warnings[] = "The message says sold by {$name}. The sale will be saved under your name.";
 
-            return;
+            return null;
         }
         $fields['sold_by'] = $id;
+
+        return null;
     }
 
     private function item(string $name, string $value, float $amount, ?int $productId): array

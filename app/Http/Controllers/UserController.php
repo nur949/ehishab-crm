@@ -115,6 +115,30 @@ class UserController extends Controller
      * colleague, who follows them up from now on. Installed and paid sales
      * keep their name for the record.
      */
+    /**
+     * A salesperson added from the sale form when the requirement names someone new.
+     * They get no sign in: an admin can give them a real email and password under Team.
+     */
+    public function quickSeller(Request $request)
+    {
+        abort_unless(in_array(Role::Sales, $request->user()->grantableRoles(), true), 403);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120', Rule::unique('users', 'name')->whereNull('removed_at')],
+            'phone' => ['nullable', 'string', 'max:40'],
+        ], ['name.unique' => 'Someone on the team already has this name. Pick them from the list.']);
+
+        $name = trim($data['name']);
+        $seller = new User([
+            'name' => $name,
+            'phone' => $data['phone'] ?? null,
+            'email' => (Str::slug($name) ?: 'seller').'.'.Str::lower(Str::random(6)).'@staff.local',
+            'password' => Str::random(40),
+        ]);
+        $seller->forceFill(['role' => Role::Sales, 'is_active' => false])->save();
+
+        return response()->json(['id' => $seller->id, 'name' => $seller->name, 'message' => "{$seller->name} added as a salesperson."]);
+    }
+
     public function handover(Request $request, User $user)
     {
         abort_unless(Auth::user()->manages($user) || Auth::user()->is_superadmin, 403);

@@ -1322,3 +1322,7 @@ html.is-loading [data-region] .page-content { opacity: .6; transition: opacity .
 
 @media (max-width: 767.98px) { .day-board-arrows { display: none; } }
 .filter-note { font-size: .85rem; color: var(--ink-2); }
+
+/* Sale form: add a salesperson the requirement names */
+.quick-seller { padding: .75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sunken); }
+.quick-seller .form-control { min-width: 0; }

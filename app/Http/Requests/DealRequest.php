@@ -24,8 +24,10 @@ class DealRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        // Sales staff always record their own sales.
-        if (! $this->user()->isManager() || blank($this->input('sold_by'))) {
+        // Sales staff always record their own sales. A manager's form sends Sold by empty until someone
+        // is picked, and that stays an error on a new sale: the seller is a choice, never a default.
+        $leftEmpty = $this->user()->isManager() && $this->has('sold_by') && blank($this->input('sold_by')) && ! $this->route('deal');
+        if (! $leftEmpty && (! $this->user()->isManager() || blank($this->input('sold_by')))) {
             $this->merge(['sold_by' => $this->route('deal')?->sold_by ?? $this->user()->id]);
         }
         // Only those who run installs pick the engineer.
@@ -114,7 +116,10 @@ class DealRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['checked_ok.accepted' => 'Tick the box once you have checked the filled details against the requirement.'];
+        return [
+            'checked_ok.accepted' => 'Tick the box once you have checked the filled details against the requirement.',
+            'sold_by.required' => 'Pick who sold it, or add them as a new salesperson.',
+        ];
     }
 
     public function attributes(): array
