@@ -69,7 +69,7 @@
                 </div>
                 @if ($loop->last && $pendingInstalls->count() > $shown)</details>@endif
             @empty
-                <div class="empty">{!! icon('calendar') !!}<div>No sale from {{ $month }} is waiting for installation.</div></div>
+                <div class="empty">{!! icon('calendar') !!}<div>No pending install from {{ $month }}.</div></div>
             @endforelse
             </div>
         </div>
@@ -200,13 +200,11 @@
 @php
     $status = fn (DealStatus $s) => (int) ($allTime->{$s->value} ?? 0);
     $listOf = fn (DealStatus $s) => route('deals.index', ['status' => $s->value]);
-    $waiting = collect(DealStatus::open())->sum($status);
 @endphp
 <h2 class="section-h mt-4">All months: totals</h2>
 <div class="kpis mb-4" x-data="countUp">
     <x-kpi label="Total sales" :value="number_format($allTime->sales)" :count="$allTime->sales" hint="Every sale, all statuses" icon="receipt" tone="green" :href="route('deals.index')" />
     <x-kpi label="Total installed" :value="number_format($status(DealStatus::Installed))" :count="$status(DealStatus::Installed)" hint="Installs finished" icon="check-circle" tone="aqua" :href="$listOf(DealStatus::Installed)" />
-    <x-kpi label="Waiting for install" :value="number_format($waiting)" :count="$waiting" hint="Pending, scheduled, installing, on hold" icon="target" tone="violet" :href="route('deals.index', ['status' => 'open'])" />
     <x-kpi label="Total pending" :value="number_format($status(DealStatus::Pending))" :count="$status(DealStatus::Pending)" hint="No install fixed yet" icon="clock" tone="yellow" :href="$listOf(DealStatus::Pending)" />
     <x-kpi label="Total scheduled" :value="number_format($status(DealStatus::Scheduled))" :count="$status(DealStatus::Scheduled)" hint="Install date set" icon="calendar" tone="violet" :href="$listOf(DealStatus::Scheduled)" />
     <x-kpi label="Installing now" :value="number_format($status(DealStatus::InProgress))" :count="$status(DealStatus::InProgress)" hint="Under way" icon="wrench" tone="blue" :href="$listOf(DealStatus::InProgress)" />

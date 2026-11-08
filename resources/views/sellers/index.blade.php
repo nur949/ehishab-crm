@@ -27,8 +27,8 @@
 </div>
 @if ($olderOpen)
     <p class="small text-secondary mb-3">
-        {{ $olderOpen }} {{ \Illuminate\Support\Str::plural('sale', $olderOpen) }} from before {{ $month }} still {{ $olderOpen === 1 ? 'waits' : 'wait' }} for install.
-        <a href="{{ route('deals.index', ['status' => 'open']) }}">See every open sale</a>
+        {{ $olderOpen }} {{ \Illuminate\Support\Str::plural('sale', $olderOpen) }} from before {{ $month }} {{ $olderOpen === 1 ? 'is' : 'are' }} not installed yet.
+        <a href="{{ route('deals.index', ['status' => 'open']) }}">See them all</a>
     </p>
 @endif
 

@@ -1321,3 +1321,4 @@ html.is-loading [data-region] .page-content { opacity: .6; transition: opacity .
 @media (max-width: 767.98px) { .dash-tabs { margin: 0; padding: .6rem 14px; } }
 
 @media (max-width: 767.98px) { .day-board-arrows { display: none; } }
+.filter-note { font-size: .85rem; color: var(--ink-2); }

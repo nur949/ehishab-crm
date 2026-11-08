@@ -10,7 +10,8 @@
 
 @section('content')
 @php
-    $tabs = ['' => 'All', 'open' => 'Waiting for install'] + collect(\App\Enums\DealStatus::cases())->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all();
+    // One Pending: the status. Every sale not installed yet stays reachable as ?status=open from other pages.
+    $tabs = ['' => 'All'] + collect(\App\Enums\DealStatus::cases())->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all();
     $tabCount = fn ($value) => match ($value) {
         '' => $statusCounts->sum(),
         'open' => $statusCounts->only(array_map(fn ($s) => $s->value, \App\Enums\DealStatus::open()))->sum(),
@@ -61,6 +62,9 @@
             </div>
             </div>
         </form>
+        @if (request('status') === 'open')
+            <p class="filter-note mt-3 mb-0">Showing every sale not installed yet: pending, scheduled, installing and on hold. <a href="{{ request()->fullUrlWithQuery(['status' => null, 'page' => null]) }}">Show all sales</a></p>
+        @endif
         <div class="seg mt-3">
             @foreach ($tabs as $value => $label)
                 <a href="{{ request()->fullUrlWithQuery(['status' => $value ?: null, 'page' => null]) }}" class="{{ (string) request('status') === (string) $value ? 'active' : '' }}">{{ $label }} <span class="count">{{ $tabCount($value) }}</span></a>

@@ -76,7 +76,7 @@
                 <div><dt>Collected</dt><dd>{{ money($stats['collected']) }}</dd><div class="sub">Received in {{ $month }}</div></div>
                 <div><dt>Due</dt><dd>{{ money($stats['due_month']) }}</dd><div class="sub">On {{ $month }} sales</div></div>
             </dl>
-            <div class="card-body border-bottom small text-secondary">All months: {{ $stats['open'] }} waiting for install, {{ money($stats['due']) }} still to collect.</div>
+            <div class="card-body border-bottom small text-secondary">All months: {{ $stats['open'] }} not installed yet, {{ money($stats['due']) }} still to collect.</div>
             <div class="card-body">
                 <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
                     <span class="small fw-medium">Last 12 months</span>
@@ -146,7 +146,7 @@
 
         <div class="card">
             <div class="card-header">
-                <h3 class="card-title">Sold, waiting for install</h3>
+                <h3 class="card-title">Sold, not installed yet</h3>
                 <span class="ms-auto small text-secondary">{{ $stats['open'] }}</span>
             </div>
             @forelse ($waiting as $deal)
