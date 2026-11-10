@@ -1326,3 +1326,12 @@ html.is-loading [data-region] .page-content { opacity: .6; transition: opacity .
 /* Sale form: add a salesperson the requirement names */
 .quick-seller { padding: .75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sunken); }
 .quick-seller .form-control { min-width: 0; }
+
+/* Dashboard: change against the month before, and the next 7 days of installs. */
+.kpi-delta { font-size: .74rem; color: var(--muted); margin-top: .25rem; font-variant-numeric: tabular-nums; }
+.kpi-delta span { font-weight: 600; }
+.kpi-delta.up span { color: color-mix(in srgb, var(--tone-green) 80%, var(--ink)); }
+.kpi-delta.down span { color: var(--danger); }
+.day-head { display: flex; justify-content: space-between; gap: 8px; padding: .55rem 1rem; font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--sunken); border-bottom: 1px solid var(--line); }
+.day-head span { font-weight: 500; text-transform: none; letter-spacing: 0; }
+.list-row.is-late { background: color-mix(in srgb, var(--tone-red) 5%, var(--card)); box-shadow: inset 3px 0 0 var(--tone-red); }

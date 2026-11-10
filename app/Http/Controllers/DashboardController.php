@@ -48,7 +48,30 @@ class DashboardController extends Controller
             $allTime->selectRaw("SUM(CASE WHEN status = '{$status->value}' THEN 1 ELSE 0 END) as {$status->value}");
         }
 
+        // The month so far against the same days of the month before, so a half month is not compared with a whole one.
+        $before = null;
+        if (! $period->isRange) {
+            $prevStart = $period->start->copy()->subMonthNoOverflow()->startOfMonth();
+            $prevEnd = $period->end->isFuture()
+                ? $prevStart->copy()->addDays(min(today()->day, $prevStart->daysInMonth) - 1)
+                : $prevStart->copy()->endOfMonth();
+            $before = [
+                'kpis' => Performance::month($user, new Period($prevStart, $prevEnd))['kpis'],
+                'label' => $period->end->isFuture() ? $prevStart->format('j').'-'.$prevEnd->format('j M') : $prevStart->format('F'),
+            ];
+        }
+
+        $openDeals = fn () => $deals()->open()->whereNotNull('install_date')
+            ->with(['customer:id,owner_name,business_name,phone,address,district', 'engineer:id,name', 'assignment.engineer:id,name']);
+
         return view('dashboard', [
+            'before' => $before,
+            'lateInstalls' => $openDeals()->where('install_date', '<', today()->toDateString())->orderBy('install_date')->limit(20)->get(),
+            'weekInstalls' => $openDeals()->whereBetween('install_date', [today()->toDateString(), today()->addDays(6)->toDateString()])
+                ->orderBy('install_date')->orderBy('id')->limit(30)->get(),
+            'topDues' => $user->isEngineer() ? collect() : $deals()->where('status', '!=', DealStatus::Cancelled)
+                ->whereColumn('total', '>', 'paid_total')->orderByRaw('total - paid_total DESC')->limit(8)
+                ->with(['customer:id,owner_name,business_name,phone', 'seller:id,name'])->get(),
             'allTime' => $allTime->first(),
             'period' => $period,
             'kpis' => $kpis,

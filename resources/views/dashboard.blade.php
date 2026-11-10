@@ -48,6 +48,26 @@
 
 @include('partials.month-cards')
 
+@php
+    $status = fn (DealStatus $s) => (int) ($allTime->{$s->value} ?? 0);
+    $listOf = fn (DealStatus $s) => route('deals.index', ['status' => $s->value]);
+@endphp
+<h2 class="section-h">All months: totals</h2>
+<div class="kpis mb-4" x-data="countUp">
+    <x-kpi label="Total sales" :value="number_format($allTime->sales)" :count="$allTime->sales" hint="Every sale, all statuses" icon="receipt" tone="green" :href="route('deals.index')" />
+    <x-kpi label="Total installed" :value="number_format($status(DealStatus::Installed))" :count="$status(DealStatus::Installed)" hint="Installs finished" icon="check-circle" tone="aqua" :href="$listOf(DealStatus::Installed)" />
+    <x-kpi label="Total pending" :value="number_format($status(DealStatus::Pending))" :count="$status(DealStatus::Pending)" hint="No install fixed yet" icon="clock" tone="yellow" :href="$listOf(DealStatus::Pending)" />
+    <x-kpi label="Total scheduled" :value="number_format($status(DealStatus::Scheduled))" :count="$status(DealStatus::Scheduled)" hint="Install date set" icon="calendar" tone="violet" :href="$listOf(DealStatus::Scheduled)" />
+    <x-kpi label="Installing now" :value="number_format($status(DealStatus::InProgress))" :count="$status(DealStatus::InProgress)" hint="Under way" icon="wrench" tone="blue" :href="$listOf(DealStatus::InProgress)" />
+    <x-kpi label="Total on hold" :value="number_format($status(DealStatus::OnHold))" :count="$status(DealStatus::OnHold)" hint="Paused by the client" icon="pause" tone="orange" :href="$listOf(DealStatus::OnHold)" />
+    <x-kpi label="Total cancelled" :value="number_format($status(DealStatus::Cancelled))" :count="$status(DealStatus::Cancelled)" hint="Sold, then cancelled" icon="x" tone="maroon" :href="$listOf(DealStatus::Cancelled)" />
+    @unless (auth()->user()->isEngineer())
+        <x-kpi label="Total sale value" :value="money($allTime->value)" :count="$allTime->value" money hint="Without cancelled sales" icon="chart" tone="blue" :href="route('deals.index')" />
+        <x-kpi label="Total collected" :value="money($allTime->paid)" :count="$allTime->paid" money hint="Advance and later payments" icon="wallet" tone="aqua" :href="route('deals.index')" />
+        <x-kpi label="Total due" :value="money($allTime->owed)" :count="$allTime->owed" money hint="Still owed by clients" icon="coins" tone="orange" :href="route('deals.index', ['due' => 1])" />
+    @endunless
+</div>
+
 <div class="row row-cards">
     <div class="col-lg-6">
         <div class="card h-100">
@@ -113,6 +133,69 @@
             </div>
         </div>
     </div>
+
+    <div class="{{ $seesMoney ? 'col-lg-7' : 'col-12' }}">
+        <div class="card h-100">
+            <div class="card-header">
+                <h3 class="card-title">Installs, next 7 days</h3>
+                <a href="{{ route('installations') }}" class="ms-auto small">Installations</a>
+            </div>
+            <div class="dash-scroll">
+            @foreach ($lateInstalls as $deal)
+                <div class="list-row is-late">
+                    <div class="grow">
+                        <a href="{{ route('deals.show', $deal) }}" class="title row-link">{{ $deal->customer->display_name }}</a>
+                        <div class="sub">{{ $deal->customer->address }}@if ($deal->customer->district), {{ $deal->customer->district }}@endif</div>
+                        <div class="sub">{{ $deal->engineer?->name ?? ($deal->assignment?->engineer ? 'Offered to '.$deal->assignment->engineer->name : 'No engineer') }}</div>
+                    </div>
+                    <div class="text-end">{!! $deal->statusChip() !!}<span class="date-tag late">Late, was {{ $deal->install_date->format('d M') }}</span></div>
+                </div>
+            @endforeach
+            @php $byDay = $weekInstalls->groupBy(fn ($deal) => $deal->install_date->toDateString()); @endphp
+            @foreach ($byDay as $day => $dayDeals)
+                <div class="day-head">{{ \Illuminate\Support\Carbon::parse($day)->isToday() ? 'Today' : (\Illuminate\Support\Carbon::parse($day)->isTomorrow() ? 'Tomorrow' : \Illuminate\Support\Carbon::parse($day)->format('l, d M')) }} <span>{{ $dayDeals->count() }} {{ \Illuminate\Support\Str::plural('install', $dayDeals->count()) }}</span></div>
+                @foreach ($dayDeals as $deal)
+                    <div class="list-row {{ $mark($deal) }}">
+                        <div class="grow">
+                            <a href="{{ route('deals.show', $deal) }}" class="title row-link">{{ $deal->customer->display_name }}</a>
+                            <div class="sub">{{ $deal->customer->address }}@if ($deal->customer->district), {{ $deal->customer->district }}@endif</div>
+                            <div class="sub">{{ $deal->engineer?->name ?? ($deal->assignment?->engineer ? 'Offered to '.$deal->assignment->engineer->name : 'No engineer') }}</div>
+                        </div>
+                        <div class="text-end">{!! $deal->statusChip() !!}</div>
+                    </div>
+                @endforeach
+            @endforeach
+            @if ($lateInstalls->isEmpty() && $weekInstalls->isEmpty())
+                <div class="empty">{!! icon('calendar') !!}<div>No installs planned for the next 7 days.</div></div>
+            @endif
+            </div>
+        </div>
+    </div>
+
+    @if ($seesMoney)
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header">
+                <h3 class="card-title">Biggest dues, all months</h3>
+                <a href="{{ route('deals.index', ['due' => 1]) }}" class="ms-auto small">All with due</a>
+            </div>
+            <div class="dash-scroll">
+            @forelse ($topDues as $deal)
+                <div class="list-row">
+                    <div class="grow">
+                        <a href="{{ route('deals.show', $deal) }}" class="title row-link">{{ $deal->customer->display_name }}</a>
+                        <div class="sub">{{ $deal->reference }} · Sold {{ day($deal->sale_date) }} · {{ $deal->seller?->name ?? '-' }}</div>
+                        <div class="sub">Paid {{ money($deal->paid_total) }} of {{ money($deal->total) }}</div>
+                    </div>
+                    <span class="num text-danger fw-semibold">{{ money($deal->due) }}</span>
+                </div>
+            @empty
+                <div class="empty">{!! icon('wallet') !!}<div>Nothing owed. Every sale is paid.</div></div>
+            @endforelse
+            </div>
+        </div>
+    </div>
+    @endif
 
     <div class="col-lg-8">
         <div class="card">
@@ -197,23 +280,4 @@
     @endif
 </div>
 
-@php
-    $status = fn (DealStatus $s) => (int) ($allTime->{$s->value} ?? 0);
-    $listOf = fn (DealStatus $s) => route('deals.index', ['status' => $s->value]);
-@endphp
-<h2 class="section-h mt-4">All months: totals</h2>
-<div class="kpis mb-4" x-data="countUp">
-    <x-kpi label="Total sales" :value="number_format($allTime->sales)" :count="$allTime->sales" hint="Every sale, all statuses" icon="receipt" tone="green" :href="route('deals.index')" />
-    <x-kpi label="Total installed" :value="number_format($status(DealStatus::Installed))" :count="$status(DealStatus::Installed)" hint="Installs finished" icon="check-circle" tone="aqua" :href="$listOf(DealStatus::Installed)" />
-    <x-kpi label="Total pending" :value="number_format($status(DealStatus::Pending))" :count="$status(DealStatus::Pending)" hint="No install fixed yet" icon="clock" tone="yellow" :href="$listOf(DealStatus::Pending)" />
-    <x-kpi label="Total scheduled" :value="number_format($status(DealStatus::Scheduled))" :count="$status(DealStatus::Scheduled)" hint="Install date set" icon="calendar" tone="violet" :href="$listOf(DealStatus::Scheduled)" />
-    <x-kpi label="Installing now" :value="number_format($status(DealStatus::InProgress))" :count="$status(DealStatus::InProgress)" hint="Under way" icon="wrench" tone="blue" :href="$listOf(DealStatus::InProgress)" />
-    <x-kpi label="Total on hold" :value="number_format($status(DealStatus::OnHold))" :count="$status(DealStatus::OnHold)" hint="Paused by the client" icon="pause" tone="orange" :href="$listOf(DealStatus::OnHold)" />
-    <x-kpi label="Total cancelled" :value="number_format($status(DealStatus::Cancelled))" :count="$status(DealStatus::Cancelled)" hint="Sold, then cancelled" icon="x" tone="maroon" :href="$listOf(DealStatus::Cancelled)" />
-    @unless (auth()->user()->isEngineer())
-        <x-kpi label="Total sale value" :value="money($allTime->value)" :count="$allTime->value" money hint="Without cancelled sales" icon="chart" tone="blue" :href="route('deals.index')" />
-        <x-kpi label="Total collected" :value="money($allTime->paid)" :count="$allTime->paid" money hint="Advance and later payments" icon="wallet" tone="aqua" :href="route('deals.index')" />
-        <x-kpi label="Total due" :value="money($allTime->owed)" :count="$allTime->owed" money hint="Still owed by clients" icon="coins" tone="orange" :href="route('deals.index', ['due' => 1])" />
-    @endunless
-</div>
 @endsection
